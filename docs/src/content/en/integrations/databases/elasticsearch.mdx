@@ -116,7 +116,7 @@ You must provide either `url` or `client`. These options are mutually exclusive.
 
 ## Observability
 
-`ElasticSearchStore` persists the traces, logs, metrics, scores, and feedback that `MastraStorageExporter` produces, and serves them through the observability APIs that Studio reads. Configure the exporter with the store as your Mastra storage:
+Configure `MastraStorageExporter` with `ElasticSearchStore` to store observability data in Elasticsearch and query it in Studio:
 
 ```typescript title="src/mastra/index.ts"
 import { Mastra } from '@mastra/core'
@@ -153,7 +153,7 @@ To keep observability in its own cluster, pass `await store.getStore('observabil
 - Delta polling for live views when the `observability-delta-polling` core feature is enabled
 - Trace deletion that also removes the logs, metrics, scores, and feedback linked to the deleted traces, optionally restricted to an organization or resource
 
-The trace query, span query, trace aggregate, span aggregate, and thread query APIs aren't implemented. The store doesn't declare them, so Studio's capability check reports them as unavailable for Elasticsearch.
+Studio limits the Elasticsearch integration to the capabilities listed above.
 
 ### Query behavior
 
