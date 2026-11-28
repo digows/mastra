@@ -102,6 +102,6 @@ jobs:
           gh release create "$tag" "$TMPDIR"/artifacts/* \
             --target "$GITHUB_SHA" --prerelease \
             --title "Elasticsearch adapter ${GITHUB_SHA:0:12}" \
-            --notes "Fork artifact for commit $GITHUB_SHA. Qualified with @mastra/core 1.79.0 and Elasticsearch 9.4.3. See build-info.json and SHA256SUMS."
+            --notes "Fork artifact for commit $GITHUB_SHA. Qualified with @mastra/core 1.86.0 and Elasticsearch 9.4.3. See build-info.json and SHA256SUMS."
     permissions:
       contents: write

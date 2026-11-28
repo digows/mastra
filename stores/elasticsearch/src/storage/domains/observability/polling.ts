@@ -137,9 +137,24 @@ const RELEASE_SCRIPT = `
 const UPSERT_SCRIPT = `
   Object existingCursorId = ctx._source.cursorId;
   Object existingLeaseId = ctx._source.cursorLeaseId;
+  boolean keepCursor = existingCursorId != null && !params.abandoned.contains(existingLeaseId);
+  if (ctx.op != 'create' && params.conflict == 'ignore') {
+    if (keepCursor) {
+      ctx.op = 'noop';
+    } else {
+      ctx._source.cursorId = params.doc.cursorId;
+      ctx._source.cursorLeaseId = params.doc.cursorLeaseId;
+    }
+    return;
+  }
+  if (ctx.op != 'create' && params.conflict == 'preserve-feedback-identity' &&
+      (ctx._source.traceId != params.doc.traceId || ctx._source.timestamp != params.doc.timestamp ||
+       ctx._source.organizationId != params.doc.organizationId || ctx._source.resourceId != params.doc.resourceId)) {
+    throw new IllegalArgumentException('OBSERVABILITY_FEEDBACK_IDENTITY_CONFLICT');
+  }
   ctx._source.clear();
   ctx._source.putAll(params.doc);
-  if (existingCursorId != null && !params.abandoned.contains(existingLeaseId)) {
+  if (keepCursor) {
     ctx._source.cursorId = existingCursorId;
     ctx._source.cursorLeaseId = existingLeaseId;
   }
@@ -167,7 +182,7 @@ async function allocateCursors(
 ): Promise<CursorBlock> {
   await context.ensure('state');
   const leaseId = randomUUID();
-  const response = await context.wrap('ALLOCATE_CURSORS', () =>
+  const response = await context.updateWithRetry('ALLOCATE_CURSORS', () =>
     context.client.update<CursorState, CursorState, CursorState>({
       index: context.indexes.state,
       id: counterId(stream),
@@ -196,7 +211,7 @@ async function allocateCursors(
 
 /** Releases a lease. Returns `false` when the lease had already been abandoned. */
 async function releaseCursors(context: ObservabilityContext, stream: CursorStream, leaseId: string): Promise<boolean> {
-  const response = await context.wrap('RELEASE_CURSORS', () =>
+  const response = await context.updateWithRetry('RELEASE_CURSORS', () =>
     context.client.update({
       index: context.indexes.state,
       id: counterId(stream),
@@ -218,7 +233,7 @@ export async function readHorizon(context: ObservabilityContext, stream: CursorS
   if (!hasExpiredLease(state, Date.now())) {
     return safeHorizon(state);
   }
-  const response = await context.wrap('ABANDON_EXPIRED_CURSORS', () =>
+  const response = await context.updateWithRetry('ABANDON_EXPIRED_CURSORS', () =>
     context.client.update<CursorState, CursorState, CursorState>({
       index: context.indexes.state,
       id: counterId(stream),
@@ -323,7 +338,13 @@ export async function pageDeltaCursor(
 }
 
 /** One record to write with a cursor. */
-export type CursorWrite = { index: string; id: string; routing?: string; document: Record<string, unknown> };
+export type CursorWrite = {
+  index: string;
+  id: string;
+  routing?: string;
+  document: Record<string, unknown>;
+  conflict?: 'ignore' | 'preserve-feedback-identity';
+};
 
 function bulkTarget(write: CursorWrite): Record<string, unknown> {
   return {
@@ -344,6 +365,7 @@ function upsertOperations(writes: CursorWrite[], block: CursorBlock): estypes.Bu
         params: {
           doc: { ...write.document, cursorId: block.firstCursorId + offset, cursorLeaseId: block.leaseId },
           abandoned: block.abandonedLeaseIds,
+          conflict: write.conflict ?? null,
         },
       },
       upsert: {},

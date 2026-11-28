@@ -109,6 +109,7 @@ const FEATURES = [
   'metrics',
   'logs',
   'feedback',
+  'feedback-replacement',
   'entity-type-discovery',
   'entity-name-discovery',
   'service-name-discovery',
@@ -429,11 +430,19 @@ export class ObservabilityElasticSearch extends ObservabilityStorage {
   // ============================================================================
 
   public async createFeedback(args: CreateFeedbackArgs): Promise<void> {
-    await writeSignals(this.context, 'feedback', [args.feedback]);
+    await writeSignals(this.context, 'feedback', [args.feedback], args.onConflict === 'ignore' ? 'ignore' : undefined);
   }
 
   public async batchCreateFeedback(args: BatchCreateFeedbackArgs): Promise<void> {
-    await writeSignals(this.context, 'feedback', args.feedbacks);
+    await writeSignals(this.context, 'feedback', args.feedbacks, args.onConflict === 'ignore' ? 'ignore' : undefined);
+  }
+
+  protected override async writeFeedbackReplacement({ feedback }: CreateFeedbackArgs): Promise<void> {
+    await writeSignals(this.context, 'feedback', [feedback], 'preserve-feedback-identity');
+  }
+
+  public async getFeedbackById(feedbackId: string): Promise<FeedbackRecord | null> {
+    return (await getSignal(this.context, 'feedback', feedbackId))?.record ?? null;
   }
 
   public async deleteFeedback(args: DeleteFeedbackArgs): Promise<void> {

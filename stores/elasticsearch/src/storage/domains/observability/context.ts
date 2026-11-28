@@ -110,6 +110,14 @@ export class ObservabilityContext {
         return;
       }
       const failures = response.items.flatMap(item => Object.values(item)).filter(result => result?.error);
+      if (failures.some(result => result.error?.caused_by?.reason === 'OBSERVABILITY_FEEDBACK_IDENTITY_CONFLICT')) {
+        throw new MastraError({
+          id: 'OBSERVABILITY_FEEDBACK_IDENTITY_CONFLICT',
+          domain: ErrorDomain.MASTRA_OBSERVABILITY,
+          category: ErrorCategory.USER,
+          text: 'Feedback replacement must preserve its trace, timestamp, and tenant',
+        });
+      }
       throw new Error(
         `Bulk write reported ${failures.length} failures, first: ${JSON.stringify(failures[0]?.error ?? null)}`,
       );

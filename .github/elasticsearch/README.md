@@ -22,8 +22,8 @@ committed. The source manifest is restored even if packaging fails. No version
 changes or registry credentials are required in the source package.
 
 The installed tarball is then qualified outside the monorepo using published
-`@mastra/core@1.79.0`, `@mastra/observability@1.21.0`, `@mastra/server@1.79.0`,
-`@mastra/hono@1.7.21`, and `@mastra/client-js@1.56.0`. The test exercises ESM
+`@mastra/core@1.86.0`, `@mastra/observability@1.24.3`, `@mastra/server@1.86.0`,
+`@mastra/hono@1.7.28`, and `@mastra/client-js@1.62.0`. The test exercises ESM
 and CommonJS store constructors, real workflow telemetry, the native storage
 exporter, HTTP APIs used by Studio, scores/feedback, and prefix isolation.
 It does not exercise browser rendering, Studio delta live views, load, or Jarvix.

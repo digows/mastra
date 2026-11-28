@@ -1,14 +1,13 @@
 /**
  * Writes, lists, and deletes for the append-only signals: logs, metrics, scores, and feedback. Each record
- * is one document keyed by its id, so re-writing an id replaces the record (keeping its delta cursor) instead
- * of duplicating it.
+ * is one document keyed by its id, with conflict behavior selected by the caller.
  */
 import type { estypes } from '@elastic/elasticsearch';
 
 import type { ObservabilityContext, PageArgs, PageInfo, QueryClause, StoredDocument } from './context';
 import { assertRecordId } from './context';
 import { tenantScopeClauses } from './filters';
-import type { CursorStream } from './polling';
+import type { CursorStream, CursorWrite } from './polling';
 import { listDelta, pageDeltaCursor, writeWithCursors } from './polling';
 import {
   fromFeedbackDocument,
@@ -43,6 +42,7 @@ export async function writeSignals(
   context: ObservabilityContext,
   kind: SignalKind,
   records: ReadonlyArray<object>,
+  conflict?: CursorWrite['conflict'],
 ): Promise<void> {
   if (records.length === 0) {
     return;
@@ -52,7 +52,7 @@ export async function writeSignals(
     const fields = record as Record<string, unknown>;
     const id = fields[definition.idField] as string | null | undefined;
     assertRecordId(id, definition.idField);
-    return { index: context.indexes[kind], id, document: definition.toDocument(fields) };
+    return { index: context.indexes[kind], id, document: definition.toDocument(fields), conflict };
   });
   await context.ensure(kind);
   await writeWithCursors(context, `BATCH_CREATE_${kind.toUpperCase()}`, kind, writes);

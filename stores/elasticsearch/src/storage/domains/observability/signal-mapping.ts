@@ -155,7 +155,8 @@ export function toFeedbackDocument(feedback: Record<string, unknown>): Record<st
     ...feedback,
     feedbackSource,
     source: feedbackSource,
-    feedbackUserId: (feedback.feedbackUserId ?? feedback.userId ?? metadataUserId) as string | null,
+    feedbackUserId:
+      feedback.feedbackUserId === undefined ? (feedback.userId ?? metadataUserId) : feedback.feedbackUserId,
     reviewStatus: feedback.reviewStatus ?? 'needs-review',
     numericValue: feedbackNumericValue(feedback.value),
   };

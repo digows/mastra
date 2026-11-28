@@ -2,7 +2,6 @@
 title: "Elasticsearch | Database"
 description: "Store Mastra agent memory, workflow snapshots, scores, and observability data (traces, logs, metrics, scores, and feedback) in Elasticsearch with URL, authentication, or shared client connection configuration."
 packages:
-  - "@mastra/core"
   - "@mastra/memory"
   - "@mastra/elasticsearch"
 ---
@@ -65,7 +64,7 @@ const storage = new ElasticSearchStore({ id: 'elasticsearch-storage', client })
 const vector = new ElasticSearchVector({ id: 'elasticsearch-vector', client })
 ```
 
-When you provide your own client, `storage.close()` does not close it — you remain responsible for its lifecycle.
+When you provide your own client, `storage.close()` doesn't close it, and you remain responsible for its lifecycle.
 
 ## Parameters
 
@@ -148,7 +147,7 @@ To keep observability in its own cluster, pass `await store.getStore('observabil
 ### Supported capabilities
 
 - Traces, spans, branches, and their filters, including metadata and scope filters
-- Logs, scores, and feedback, including feedback review status
+- Logs, scores, and feedback, including feedback review status and replacement that preserves record identity
 - Metrics with aggregates, breakdowns, time series, and percentiles, grouped by metric fields or label keys
 - Filter discovery for entity types and names, service names, environments, tags, metric names, and metric labels
 - Delta polling for live views when the `observability-delta-polling` core feature is enabled
@@ -166,11 +165,11 @@ The trace query, span query, trace aggregate, span aggregate, and thread query A
 
 Each record gets a cursor when it's first written. Retried writes and later updates keep the original cursor, so live views don't show a record twice. Writers hold their cursor range while they write, and readers wait for in-flight writes before moving past them. If an application stops in the middle of a write, live views wait up to one minute before moving on. A writer that was only slower than that publishes its records again under a new cursor when it finishes, so live views still show them, possibly a second time.
 
-## Additional Notes
+## Additional notes
 
-### Index Structure
+### Index structure
 
-Each Mastra storage table maps to one Elasticsearch index of the same name (for example `mastra_threads`, `mastra_messages`, `mastra_workflow_snapshot`, `mastra_scorers`). Records are stored as opaque JSON documents with a keyword `key` field, so no index mappings need to be managed manually — indexes are created on first use.
+Each Mastra storage table maps to one Elasticsearch index of the same name (for example `mastra_threads`, `mastra_messages`, `mastra_workflow_snapshot`, `mastra_scorers`). Records are stored as opaque JSON documents with a keyword `key` field, so no index mappings need to be managed manually. Indexes are created on first use.
 
 The observability domain uses one index per signal: `mastra_observability_spans`, `mastra_observability_logs`, `mastra_observability_metrics`, `mastra_observability_scores`, `mastra_observability_feedback`, and `mastra_observability_state` for delta-polling cursors. Fields used by filters, sorting, and aggregations are mapped explicitly; payloads such as span input and output, log data, and metric labels are stored without being indexed, so arbitrary attributes never grow the mapping.
 
@@ -188,9 +187,9 @@ When shutting down your application, close the connection:
 await storage.close()
 ```
 
-This only closes clients created by `ElasticSearchStore` from a `url`; user-provided clients are left open.
+This only closes clients created by `ElasticSearchStore` from a `url`. User-provided clients are left open.
 
-## Usage Example
+## Usage example
 
 ### Adding memory to an agent
 
