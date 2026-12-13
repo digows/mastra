@@ -2,6 +2,13 @@ import type { estypes } from '@elastic/elasticsearch';
 import type { SpanRecord } from '@mastra/core/storage';
 
 /**
+ * A `[key, canonical value]` filter token. Metadata values are arbitrary, and Lucene rejects a keyword term over
+ * 32,766 bytes together with its whole bulk request; tokens longer than 8,191 characters (at most 4 bytes each) are
+ * kept in `_source` but not indexed, so their document is stored and only that token cannot be filtered on.
+ */
+export const FILTER_TOKEN_PROPERTY: estypes.MappingProperty = { type: 'keyword', ignore_above: 8191 };
+
+/**
  * Keyword fields carried by every observability signal (spans, logs, metrics, scores, feedback).
  * They back exact-match filters, group-by, and discovery.
  */
@@ -74,8 +81,8 @@ export const OBSERVABILITY_SPANS_MAPPING: estypes.MappingTypeMapping = {
     hasMetadata: { type: 'boolean' },
     hasScope: { type: 'boolean' },
     // Exact `[key, canonical value]` tokens for metadata and scope partial-match filters.
-    metadataFilters: { type: 'keyword' },
-    scopeFilters: { type: 'keyword' },
+    metadataFilters: FILTER_TOKEN_PROPERTY,
+    scopeFilters: FILTER_TOKEN_PROPERTY,
     attributes: { type: 'object', enabled: false },
     input: { type: 'object', enabled: false },
     output: { type: 'object', enabled: false },

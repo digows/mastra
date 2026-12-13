@@ -1,7 +1,7 @@
 import type { estypes } from '@elastic/elasticsearch';
 import type { FeedbackRecord, LogRecord, MetricRecord, ScoreRecord } from '@mastra/core/storage';
 
-import { buildFilterTokens, contextKeywordProperties, restoreDocument } from './mapping';
+import { buildFilterTokens, contextKeywordProperties, FILTER_TOKEN_PROPERTY, restoreDocument } from './mapping';
 
 /**
  * Index mappings for the append-only observability signals. Each signal has one document per record id
@@ -54,7 +54,7 @@ export const OBSERVABILITY_SCORES_MAPPING = signalMapping({
   scoreSource: { type: 'keyword' },
   score: { type: 'double' },
   scoreTraceId: { type: 'keyword' },
-  metadataFilters: { type: 'keyword' },
+  metadataFilters: FILTER_TOKEN_PROPERTY,
 });
 
 export const OBSERVABILITY_FEEDBACK_MAPPING = signalMapping({

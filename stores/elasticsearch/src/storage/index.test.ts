@@ -341,6 +341,16 @@ describe('ElasticSearch observability trace filters', () => {
     expect(await listTraceIds(observability, { metadata: { missing: null } })).toEqual([]);
   });
 
+  it('stores a span whose metadata value is too long to index, and still filters on its short metadata', async () => {
+    // Lucene refuses a keyword term over 32,766 bytes, and with it the whole bulk request.
+    const large = 'x'.repeat(40_000);
+    await observability.batchCreateSpans({
+      records: [rootSpan('large', { metadata: { providerMetadata: { modelOutput: large }, n: 2 } })],
+    });
+
+    expect(await listTraceIds(observability, { metadata: { n: 2 } })).toEqual(['large']);
+  });
+
   it('matches scope by partial key equality and requires the root span to carry scope', async () => {
     await observability.batchCreateSpans({
       records: [
