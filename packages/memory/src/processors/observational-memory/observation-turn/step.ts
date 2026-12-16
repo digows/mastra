@@ -71,6 +71,8 @@ export class ObservationStep {
     const { threadId, resourceId, messageList } = this.turn;
     // Cast to any for internal access to private OM methods (Turn/Step are internal consumers)
     const om = this.turn.om;
+    // A later step of a turn keeps the memory context its first step built (see `betweenTurnsOnly`).
+    const frozen = this.stepNumber > 0 && om.getObservationConfig().betweenTurnsOnly;
     let activated = false;
     let observed = false;
     let buffered = false;
@@ -165,7 +167,7 @@ export class ObservationStep {
       messages: getObservableMessages(messageList),
     });
 
-    if (statusSnapshot.inAsyncObservationBand && !statusSnapshot.canActivate && !hasIncompleteToolCalls) {
+    if (!frozen && statusSnapshot.inAsyncObservationBand && !statusSnapshot.canActivate && !hasIncompleteToolCalls) {
       // In the band without a chunk per the turn's cached record. A background buffer op
       // may have persisted its chunk since the record was cached; refresh once so a ready
       // chunk is activated instead of lingering behind a newly started buffer op.
@@ -187,7 +189,7 @@ export class ObservationStep {
     // A pending tool call on the newest message doesn't block the whole batch:
     // admit only the safe prefix before it — the same policy idle buffering
     // applies at turn end (see selectSafeBufferPrefix).
-    if (statusSnapshot.shouldBuffer && !activateBeforeBuffering) {
+    if (!frozen && statusSnapshot.shouldBuffer && !activateBeforeBuffering) {
       const allMessages = getObservableMessages(messageList);
       const unobservedMessages = om.getUnobservedMessages(allMessages, statusSnapshot.record);
 
@@ -270,7 +272,7 @@ export class ObservationStep {
     // activate an already-buffered chunk (activate() doesn't wait on an in-flight buffer op in
     // the band). Without a ready chunk, defer to a later step.
     const bandDefersObservation = statusSnapshot.inAsyncObservationBand && !statusSnapshot.canActivate;
-    const willObserveNow = statusSnapshot.shouldObserve && !hasIncompleteToolCalls && !bandDefersObservation;
+    const willObserveNow = !frozen && statusSnapshot.shouldObserve && !hasIncompleteToolCalls && !bandDefersObservation;
     /**
      * In-flight message ids cleanup must never remove from live context: the turn's own
      * request, plus whatever the model has not read yet (the pending messages at step 0, the
@@ -414,16 +416,24 @@ export class ObservationStep {
       });
     }
 
-    // ── Refresh cross-thread context (resource scope) ──────────
-    const otherThreadsContext = await this.turn.refreshOtherThreadsContext();
+    let systemMessage: string[] | undefined;
+    if (frozen && this.turn.firstStepContext) {
+      systemMessage = this.turn.firstStepContext.systemMessage;
+    } else {
+      // ── Refresh cross-thread context (resource scope) ──────────
+      const otherThreadsContext = await this.turn.refreshOtherThreadsContext();
 
-    // ── Build system messages (one per cache-stable chunk) ────
-    const systemMessage = await om.buildContextSystemMessages({
-      threadId,
-      resourceId,
-      record: this.turn.record,
-      unobservedContextBlocks: otherThreadsContext,
-    });
+      // ── Build system messages (one per cache-stable chunk) ────
+      systemMessage = await om.buildContextSystemMessages({
+        threadId,
+        resourceId,
+        record: this.turn.record,
+        unobservedContextBlocks: otherThreadsContext,
+      });
+      if (this.stepNumber === 0) {
+        this.turn.firstStepContext = { systemMessage };
+      }
+    }
 
     // ── Filter observed messages ──────────────────────────────
     if (!didThresholdCleanup) {

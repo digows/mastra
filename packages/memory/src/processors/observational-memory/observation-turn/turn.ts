@@ -58,6 +58,13 @@ export class ObservationTurn {
    */
   drainedPartKeys = new Map<string, Set<string>>();
 
+  /**
+   * The first step's observation system messages, which later steps reuse unchanged when
+   * `betweenTurnsOnly` is enabled.
+   * @internal
+   */
+  firstStepContext?: { systemMessage: string[] | undefined };
+
   /** Memory context provider — set via start(). Used by steps for beforeBuffer persistence. */
   memory?: MemoryContextProvider;
 

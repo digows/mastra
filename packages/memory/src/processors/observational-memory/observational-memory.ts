@@ -775,6 +775,7 @@ export class ObservationalMemory {
             config.observation?.messageTokens ?? OBSERVATIONAL_MEMORY_DEFAULTS.observation.messageTokens,
           ),
       bufferOnIdle: config.observation?.bufferOnIdle ?? false,
+      betweenTurnsOnly: config.observation?.betweenTurnsOnly ?? false,
       observeOnContextOverflow: config.observation?.observeOnContextOverflow ?? true,
       bufferActivation: asyncBufferingDisabled
         ? undefined

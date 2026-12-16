@@ -196,6 +196,20 @@ export interface ObservationConfig {
   bufferOnIdle?: boolean;
 
   /**
+   * Keep each turn's memory context fixed after its first step.
+   *
+   * When enabled, a step after the first of a turn only saves the previous step's messages: it
+   * checks no threshold, starts no buffering, activates and observes nothing, and reuses the
+   * first step's observation system messages unchanged. The model's context then only grows
+   * within a turn, so a provider prompt cache and replayed reasoning stay valid across its
+   * steps; observation, buffering and activation happen at the first step of the next turn
+   * (and at turn end when `bufferOnIdle` is enabled). Context overflow recovery still applies.
+   *
+   * @default false
+   */
+  betweenTurnsOnly?: boolean;
+
+  /**
    * Observe pending messages and retry once when the model provider rejects a request for
    * exceeding its context window.
    *
@@ -1232,6 +1246,8 @@ export interface ResolvedObservationConfig {
   bufferTokens?: number;
   /** Whether to buffer unobserved messages at the end of an idle turn */
   bufferOnIdle: boolean;
+  /** Whether steps after a turn's first keep its memory context unchanged */
+  betweenTurnsOnly: boolean;
   /** Whether to observe pending messages and retry when the provider rejects a request for exceeding its context window */
   observeOnContextOverflow: boolean;
   /** Ratio of buffered observations to activate (0-1 float) */
