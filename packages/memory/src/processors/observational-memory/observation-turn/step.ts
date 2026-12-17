@@ -436,7 +436,9 @@ export class ObservationStep {
     }
 
     // ── Filter observed messages ──────────────────────────────
-    if (!didThresholdCleanup) {
+    // A frozen step keeps the messages its turn's first step sent: messages observed during the turn
+    // leave the context at the next turn's first step, so the turn's prompt only grows.
+    if (!didThresholdCleanup && !frozen) {
       const fallbackCursor = this.turn.record.threadId
         ? getThreadOMMetadata((await om.getStorage().getThreadById({ threadId: this.turn.record.threadId }))?.metadata)
             ?.lastObservedMessageCursor

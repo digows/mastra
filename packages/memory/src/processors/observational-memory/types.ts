@@ -200,7 +200,8 @@ export interface ObservationConfig {
    *
    * When enabled, a step after the first of a turn only saves the previous step's messages: it
    * checks no threshold, starts no buffering, activates and observes nothing, and reuses the
-   * first step's observation system messages unchanged. The model's context then only grows
+   * first step's observation system messages and the messages it sent unchanged, even when that
+   * first step observed some of them. The model's context then only grows
    * within a turn, so a provider prompt cache and replayed reasoning stay valid across its
    * steps; observation, buffering and activation happen at the first step of the next turn
    * (and at turn end when `bufferOnIdle` is enabled). Context overflow recovery still applies.

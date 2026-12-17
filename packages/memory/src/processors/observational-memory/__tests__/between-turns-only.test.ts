@@ -93,6 +93,36 @@ describe('betweenTurnsOnly', () => {
     expect(saved.messages.map(m => m.id)).toContain('tool-output');
   });
 
+  it('keeps the messages its first step observed for every later step of the turn', async () => {
+    const threadId = 'thread-between-turns-step-zero-observation';
+    const { storage, om, observerCall } = await setup(threadId, true);
+    const t0 = Date.now() - 60_000;
+    // Unobserved history already past blockAfter: the first step observes it before the model reads it.
+    const history = Array.from({ length: 6 }, (_, index) =>
+      msg(`history-${index}`, 'user', `history ${index} `.repeat(700), new Date(t0 + index * 1000), threadId),
+    );
+    const request = msg('request', 'user', 'please run the tool', new Date(t0 + 10_000), threadId);
+    await storage.saveMessages({ messages: history });
+    const messageList = new MessageList({ threadId, resourceId });
+    messageList.add(history, 'memory');
+    messageList.add(request, 'input');
+    const turn = om.beginTurn({ threadId, resourceId, messageList });
+    await turn.start();
+    const first = await turn.step(0).prepare();
+    expect(first.observed || first.activated).toBe(true);
+    expect(observerCall).toHaveBeenCalled();
+    const sent = messageList.get.all.db().map(m => m.id);
+    messageList.add(msg('tool-call-1', 'assistant', 'calling the first tool', new Date(), threadId), 'response');
+    const second = await turn.step(1).prepare();
+    expect(messageList.get.all.db().map(m => m.id)).toEqual([...sent, 'tool-call-1']);
+    messageList.add(msg('tool-result-1', 'user', 'first tool result', new Date(), threadId), 'input');
+    const third = await turn.step(2).prepare();
+    // A later step only appends: removing what the first step sent would rewrite the prompt the model already read.
+    expect(messageList.get.all.db().map(m => m.id)).toEqual([...sent, 'tool-call-1', 'tool-result-1']);
+    expect(second.systemMessage).toEqual(first.systemMessage);
+    expect(third.systemMessage).toEqual(first.systemMessage);
+  });
+
   it('observes at the first step of the next turn', async () => {
     const { om, observerCall, messageList, threadId, turn } = await crossThresholdMidTurn(true);
     await turn.end();
